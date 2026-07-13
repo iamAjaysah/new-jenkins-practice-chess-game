@@ -3,229 +3,354 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vanilla JS Chess</title>
+    <title>Retro Neon Snake</title>
     <style>
         :root {
-            --light-square: #f0d9b5;
-            --dark-square: #b58863;
-            --highlight: rgba(247, 247, 105, 0.6);
-            --bg-color: #222;
-            --panel-bg: #333;
-            --text-color: #fff;
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
         }
 
         body {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            margin: 0;
+            overflow: hidden;
         }
 
-        .game-container {
+        .game-wrapper {
             display: flex;
             flex-direction: column;
             align-items: center;
             gap: 20px;
         }
 
-        .status-panel {
+        .scoreboard {
             background-color: var(--panel-bg);
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-size: 1.2rem;
-            font-weight: bold;
-            text-align: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-            min-width: 200px;
-        }
-
-        .board {
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            grid-template-rows: repeat(8, 1fr);
-            width: min(80vw, 560px);
-            height: min(80vw, 560px);
-            border: 4px solid #444;
-            box-shadow: 0 8px 16px rgba(0,0,0,0.5);
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .square {
+            padding: 12px 24px;
+            border-radius: 12px;
             display: flex;
+            gap: 40px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            border: 1px solid #334155;
+        }
+
+        .score-val {
+            color: var(--accent-green);
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #020617;
+            border-radius: 16px;
+            padding: 8px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
+                        0 0 30px rgba(16, 185, 129, 0.1);
+            border: 2px solid #334155;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(4px);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-size: min(8vw, 50px);
-            cursor: pointer;
-            user-select: none;
-            transition: background-color 0.15s ease;
+            gap: 16px;
+            opacity: 1;
+            transition: opacity 0.3s ease;
         }
 
-        .light { background-color: var(--light-square); }
-        .dark { background-color: var(--dark-square); }
-
-        .square.selected {
-            background-color: var(--highlight) !important;
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
         }
 
-        .controls {
-            display: flex;
-            gap: 15px;
+        .overlay h2 {
+            font-size: 2.5rem;
+            margin: 0;
+            color: var(--accent-red);
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+        }
+
+        .overlay p {
+            margin: 0;
+            color: #94a3b8;
+            font-size: 1.1rem;
         }
 
         button {
-            background-color: #4caf50;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
             color: white;
             border: none;
-            padding: 10px 20px;
-            font-size: 1rem;
-            font-weight: bold;
-            border-radius: 4px;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
             cursor: pointer;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
-            transition: background-color 0.2s;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
         }
 
-        button:hover { background-color: #45a049; }
-        button.secondary { background-color: #2196f3; }
-        button.secondary:hover { background-color: #0b7dda; }
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
     </style>
 </head>
 <body>
 
-<div class="game-container">
-    <div class="status-panel" id="status">White's Turn</div>
-    
-    <div class="board" id="chessboard"></div>
-    
-    <div class="controls">
-        <button id="resetBtn">Reset Game</button>
+<div class="game-wrapper">
+    <div class="scoreboard">
+        <div>SCORE: <span id="currentScore" class="score-val">0</span></div>
+        <div>HIGH SCORE: <span id="highScore" class="score-val">0</span></div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        
+        <div id="menuOverlay" class="overlay">
+            <h2 id="overlayTitle">NEON SNAKE</h2>
+            <p id="overlaySub">Press the button or Spacebar to start</p>
+            <button id="startBtn">PLAY GAME</button>
+        </div>
     </div>
 </div>
 
 <script>
-    // Unicode characters for elegant rendering without external assets
-    const PIECES = {
-        'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'p': '♟', // Black
-        'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔', 'P': '♙', // White
-        '': ''
-    };
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const currentScoreEl = document.getElementById('currentScore');
+    const highScoreEl = document.getElementById('highScore');
+    const menuOverlay = document.getElementById('menuOverlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlaySub = document.getElementById('overlaySub');
+    const startBtn = document.getElementById('startBtn');
 
-    // Initial configuration board setup
-    const initialBoard = [
-        ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
-        ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
-        ['',  '',  '',  '',  '',  '',  '',  '' ],
-        ['',  '',  '',  '',  '',  '',  '',  '' ],
-        ['',  '',  '',  '',  '',  '',  '',  '' ],
-        ['',  '',  '',  '',  '',  '',  '',  '' ],
-        ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
-        ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R']
-    ];
+    // Grid System Dimensions
+    const GRID_SIZE = 20; 
+    const TILE_COUNT = canvas.width / GRID_SIZE; // 20x20 grid matrix
 
-    let board = [];
-    let turn = 'W'; // 'W' for White, 'B' for Black
-    let selectedSquare = null;
+    // State Variables
+    let snake = [];
+    let food = { x: 0, y: 0 };
+    let dx = GRID_SIZE; // Horizontal velocity
+    let dy = 0;         // Vertical velocity
+    let nextDx = dx;    // Buffered inputs to prevent double-tap self-collision
+    let nextDy = dy;
+    let score = 0;
+    let highScore = localStorage.getItem('snake_high_score') || 0;
+    let gameInterval = null;
+    let isRunning = false;
+    const GAME_SPEED = 90; // Frame interval timing in milliseconds
 
-    const boardElement = document.getElementById('chessboard');
-    const statusElement = document.getElementById('status');
-    const resetBtn = document.getElementById('resetBtn');
+    highScoreEl.textContent = highScore;
 
     function initGame() {
-        // Deep copy initial layout
-        board = initialBoard.map(row => [...row]);
-        turn = 'W';
-        selectedSquare = null;
-        updateStatus();
-        renderBoard();
-    }
-
-    function updateStatus() {
-        statusElement.textContent = turn === 'W' ? "White's Turn" : "Black's Turn";
-    }
-
-    function isWhitePiece(piece) {
-        return piece !== '' && piece === piece.toUpperCase();
-    }
-
-    function isBlackPiece(piece) {
-        return piece !== '' && piece === piece.toLowerCase();
-    }
-
-    function renderBoard() {
-        boardElement.innerHTML = '';
+        // Center initial spawns
+        snake = [
+            { x: 10 * GRID_SIZE, y: 10 * GRID_SIZE },
+            { x: 9 * GRID_SIZE, y: 10 * GRID_SIZE },
+            { x: 8 * GRID_SIZE, y: 10 * GRID_SIZE }
+        ];
         
-        for (let r = 0; r < 8; r++) {
-            for (let c = 0; c < 8; c++) {
-                const square = document.createElement('div');
-                square.classList.add('square');
-                
-                // Establish checkerboard coloring pattern
-                if ((r + c) % 2 === 0) {
-                    square.classList.add('light');
-                } else {
-                    square.classList.add('dark');
-                }
+        dx = GRID_SIZE;
+        dy = 0;
+        nextDx = dx;
+        nextDy = dy;
+        score = 0;
+        currentScoreEl.textContent = score;
+        
+        spawnFood();
+        
+        if (gameInterval) clearInterval(gameInterval);
+        menuOverlay.classList.add('hidden');
+        isRunning = true;
+        gameInterval = setInterval(gameLoop, GAME_SPEED);
+    }
 
-                const piece = board[r][c];
-                square.textContent = PIECES[piece] || '';
-                
-                // Track matching selection coordinates
-                if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
-                    square.classList.add('selected');
-                }
+    function gameLoop() {
+        // Pull values from input buffer
+        dx = nextDx;
+        dy = nextDy;
 
-                // Interaction handler
-                square.addEventListener('click', () => handleSquareClick(r, c));
-                
-                boardElement.appendChild(square);
+        moveSnake();
+
+        if (checkCollision()) {
+            handleGameOver();
+            return;
+        }
+
+        checkFoodConsumption();
+        draw();
+    }
+
+    function moveSnake() {
+        // Calculate new coordinate header position
+        const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+        snake.unshift(head);
+        snake.pop(); // Remove tail segment unless eating
+    }
+
+    function checkFoodConsumption() {
+        if (snake[0].x === food.x && snake[0].y === food.y) {
+            score += 10;
+            currentScoreEl.textContent = score;
+            
+            if (score > highScore) {
+                highScore = score;
+                highScoreEl.textContent = highScore;
+                localStorage.setItem('snake_high_score', highScore);
+            }
+
+            // Grow the snake by recreating the last tail segment element position
+            const tailCopy = { ...snake[snake.length - 1] };
+            snake.push(tailCopy);
+            
+            spawnFood();
+        }
+    }
+
+    function checkCollision() {
+        const head = snake[0];
+
+        // Canvas perimeter collision limits
+        if (head.x < 0 || head.x >= canvas.width || head.y < 0 || head.y >= canvas.height) {
+            return true;
+        }
+
+        // Self-intersection matrix test
+        for (let i = 1; i < snake.length; i++) {
+            if (head.x === snake[i].x && head.y === snake[i].y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function spawnFood() {
+        // Random placement snapping accurately within designated tiles
+        food.x = Math.floor(Math.random() * TILE_COUNT) * GRID_SIZE;
+        food.y = Math.floor(Math.random() * TILE_COUNT) * GRID_SIZE;
+
+        // Prevent food spawning directly on top of the snake body architecture
+        for (let cell of snake) {
+            if (cell.x === food.x && cell.y === food.y) {
+                spawnFood();
+                break;
             }
         }
     }
 
-    function handleSquareClick(r, c) {
-        const piece = board[r][c];
+    function draw() {
+        // Clear frame buffer
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Case 1: No piece is currently selected
-        if (!selectedSquare) {
-            if ((turn === 'W' && isWhitePiece(piece)) || (turn === 'B' && isBlackPiece(piece))) {
-                selectedSquare = { r, c };
-                renderBoard();
-            }
-            return;
+        // Draw structural Grid Lines softly behind components
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < TILE_COUNT; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * GRID_SIZE, 0);
+            ctx.lineTo(i * GRID_SIZE, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(0, i * GRID_SIZE);
+            ctx.lineTo(canvas.width, i * GRID_SIZE);
+            ctx.stroke();
         }
 
-        // Case 2: A piece was already selected
-        const sourcePiece = board[selectedSquare.r][selectedSquare.c];
+        // Render Food node
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ef4444';
+        ctx.fillRect(food.x + 2, food.y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
 
-        // Clicked the same piece or another friendly piece -> change selection
-        if ((turn === 'W' && isWhitePiece(piece)) || (turn === 'B' && isBlackPiece(piece))) {
-            selectedSquare = { r, c };
-            renderBoard();
-            return;
-        }
-
-        // Execute move (Basic engine implementation without constraint validations)
-        board[r][c] = sourcePiece;
-        board[selectedSquare.r][selectedSquare.c] = '';
+        // Render Snake assembly
+        snake.forEach((part, index) => {
+            // Give head a brighter accent color variant
+            ctx.fillStyle = index === 0 ? '#34d399' : '#10b981';
+            ctx.shadowBlur = index === 0 ? 14 : 4;
+            ctx.shadowColor = '#10b981';
+            
+            ctx.fillRect(part.x + 1, part.y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+        });
         
-        // Pass the turn
-        selectedSquare = null;
-        turn = turn === 'W' ? 'B' : 'W';
-        
-        updateStatus();
-        renderBoard();
+        // Reset canvas drawing shadow filters context configurations
+        ctx.shadowBlur = 0;
     }
 
-    resetBtn.addEventListener('click', initGame);
+    function handleGameOver() {
+        clearInterval(gameInterval);
+        isRunning = false;
+        overlayTitle.textContent = "GAME OVER";
+        overlaySub.textContent = `Final Score: ${score}`;
+        startBtn.textContent = "TRY AGAIN";
+        menuOverlay.classList.remove('hidden');
+    }
 
-    // Bootstrap initial environment
-    initGame();
+    // Capture User Input Controllers
+    window.addEventListener('keydown', (e) => {
+        if (!isRunning && (e.key === ' ' || e.key === 'Enter')) {
+            initGame();
+            return;
+        }
+
+        // Lock direct directional switches against present movement configurations
+        switch (e.key) {
+            case 'ArrowUp':
+            case 'w':
+            case 'W':
+                if (dy === 0) { nextDx = 0; nextDy = -GRID_SIZE; }
+                break;
+            case 'ArrowDown':
+            case 's':
+            case 'S':
+                if (dy === 0) { nextDx = 0; nextDy = GRID_SIZE; }
+                break;
+            case 'ArrowLeft':
+            case 'a':
+            case 'A':
+                if (dx === 0) { nextDx = -GRID_SIZE; nextDy = 0; }
+                break;
+            case 'ArrowRight':
+            case 'd':
+            case 'D':
+                if (dx === 0) { nextDx = GRID_SIZE; nextDy = 0; }
+                break;
+        }
+    });
+
+    startBtn.addEventListener('click', initGame);
 </script>
 
 </body>

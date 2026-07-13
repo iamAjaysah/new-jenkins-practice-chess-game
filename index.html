@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vanilla JS Chess</title>
+    <style>
+        :root {
+            --light-square: #f0d9b5;
+            --dark-square: #b58863;
+            --highlight: rgba(247, 247, 105, 0.6);
+            --bg-color: #222;
+            --panel-bg: #333;
+            --text-color: #fff;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-panel {
+            background-color: var(--panel-bg);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            min-width: 200px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: min(80vw, 560px);
+            height: min(80vw, 560px);
+            border: 4px solid #444;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .square {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: min(8vw, 50px);
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s ease;
+        }
+
+        .light { background-color: var(--light-square); }
+        .dark { background-color: var(--dark-square); }
+
+        .square.selected {
+            background-color: var(--highlight) !important;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: background-color 0.2s;
+        }
+
+        button:hover { background-color: #45a049; }
+        button.secondary { background-color: #2196f3; }
+        button.secondary:hover { background-color: #0b7dda; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="status-panel" id="status">White's Turn</div>
+    
+    <div class="board" id="chessboard"></div>
+    
+    <div class="controls">
+        <button id="resetBtn">Reset Game</button>
+    </div>
+</div>
+
+<script>
+    // Unicode characters for elegant rendering without external assets
+    const PIECES = {
+        'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚', 'p': '♟', // Black
+        'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔', 'P': '♙', // White
+        '': ''
+    };
+
+    // Initial configuration board setup
+    const initialBoard = [
+        ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
+        ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+        ['',  '',  '',  '',  '',  '',  '',  '' ],
+        ['',  '',  '',  '',  '',  '',  '',  '' ],
+        ['',  '',  '',  '',  '',  '',  '',  '' ],
+        ['',  '',  '',  '',  '',  '',  '',  '' ],
+        ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+        ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R']
+    ];
+
+    let board = [];
+    let turn = 'W'; // 'W' for White, 'B' for Black
+    let selectedSquare = null;
+
+    const boardElement = document.getElementById('chessboard');
+    const statusElement = document.getElementById('status');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function initGame() {
+        // Deep copy initial layout
+        board = initialBoard.map(row => [...row]);
+        turn = 'W';
+        selectedSquare = null;
+        updateStatus();
+        renderBoard();
+    }
+
+    function updateStatus() {
+        statusElement.textContent = turn === 'W' ? "White's Turn" : "Black's Turn";
+    }
+
+    function isWhitePiece(piece) {
+        return piece !== '' && piece === piece.toUpperCase();
+    }
+
+    function isBlackPiece(piece) {
+        return piece !== '' && piece === piece.toLowerCase();
+    }
+
+    function renderBoard() {
+        boardElement.innerHTML = '';
+        
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const square = document.createElement('div');
+                square.classList.add('square');
+                
+                // Establish checkerboard coloring pattern
+                if ((r + c) % 2 === 0) {
+                    square.classList.add('light');
+                } else {
+                    square.classList.add('dark');
+                }
+
+                const piece = board[r][c];
+                square.textContent = PIECES[piece] || '';
+                
+                // Track matching selection coordinates
+                if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
+                    square.classList.add('selected');
+                }
+
+                // Interaction handler
+                square.addEventListener('click', () => handleSquareClick(r, c));
+                
+                boardElement.appendChild(square);
+            }
+        }
+    }
+
+    function handleSquareClick(r, c) {
+        const piece = board[r][c];
+
+        // Case 1: No piece is currently selected
+        if (!selectedSquare) {
+            if ((turn === 'W' && isWhitePiece(piece)) || (turn === 'B' && isBlackPiece(piece))) {
+                selectedSquare = { r, c };
+                renderBoard();
+            }
+            return;
+        }
+
+        // Case 2: A piece was already selected
+        const sourcePiece = board[selectedSquare.r][selectedSquare.c];
+
+        // Clicked the same piece or another friendly piece -> change selection
+        if ((turn === 'W' && isWhitePiece(piece)) || (turn === 'B' && isBlackPiece(piece))) {
+            selectedSquare = { r, c };
+            renderBoard();
+            return;
+        }
+
+        // Execute move (Basic engine implementation without constraint validations)
+        board[r][c] = sourcePiece;
+        board[selectedSquare.r][selectedSquare.c] = '';
+        
+        // Pass the turn
+        selectedSquare = null;
+        turn = turn === 'W' ? 'B' : 'W';
+        
+        updateStatus();
+        renderBoard();
+    }
+
+    resetBtn.addEventListener('click', initGame);
+
+    // Bootstrap initial environment
+    initGame();
+</script>
+
+</body>
+</html>
